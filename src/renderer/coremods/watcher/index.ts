@@ -15,13 +15,20 @@ export function start(): void {
       const { id } = data.args;
 
       if (typeof id !== "string") throw new Error("Invalid or missing addon ID.");
-      const plugin = plugins.plugins.get(id);
-      const theme = themes.themes.get(id);
+      let plugin = plugins.plugins.get(id);
+      let theme = themes.themes.get(id);
       if (!plugin && !theme) {
-        return {
-          success: false,
-          error: "ADDON_NOT_FOUND",
-        };
+        // A newly created addon isn't registered yet, so pull the registries from disk before bailing out
+        plugins.loadAll();
+        themes.loadMissing();
+        plugin = plugins.plugins.get(id);
+        theme = themes.themes.get(id);
+        if (!plugin && !theme) {
+          return {
+            success: false,
+            error: "ADDON_NOT_FOUND",
+          };
+        }
       }
       const addon = (plugin ?? theme)!;
       if ([...themes.getDisabled(), ...plugins.getDisabled()].includes(addon.manifest.id)) {
